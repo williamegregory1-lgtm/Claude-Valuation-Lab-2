@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Valuation-to-Option Pricing Lab</title>
-<meta name="description" content="One call option priced three ways: analyst-belief scenarios, a CRR risk-neutral lattice, and the market quote.">
+<title>Valuation-to-Option Pricing and Greeks Lab</title>
+<meta name="description" content="One call option priced three ways (analyst-belief scenarios, a CRR risk-neutral lattice, and the market quote), then stress-tested with validated Greeks.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Public+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet">
 <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
@@ -108,6 +108,28 @@ section.step:first-child{border-top:0}
 .verdict.empty h3{color:var(--ink)}
 .verdict code{background:rgba(14,27,44,.08);padding:1px 6px;border-radius:4px;font-size:.92em}
 
+/* Greeks */
+.gcards{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;margin-bottom:8px}
+.gcard{background:#fff;border:1px solid var(--rule2);border-radius:6px;padding:14px 16px}
+.gcard.top{border-color:var(--crr);box-shadow:inset 0 3px 0 var(--crr)}
+.gcard h3{margin:0;font:600 13px/1.2 var(--text);color:var(--mute);text-transform:uppercase;letter-spacing:.06em}
+.gcard b{display:block;font-family:var(--display);font-weight:800;font-size:26px;letter-spacing:-.02em;margin:6px 0 2px;color:var(--ink)}
+.gcard .pc{font-size:13px;color:var(--ink2)}.gcard .u{font-size:12px;color:var(--mute);margin-top:6px;line-height:1.35}
+.gcard .tag{display:inline-block;margin-top:8px;font-size:11px;font-weight:700;color:var(--crr);background:var(--crr-wash);padding:2px 8px;border-radius:10px}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:28px 36px}
+.grid2 h3{font:600 15px/1.3 var(--text);margin:0 0 2px}.grid2 .cap{font-size:13px;color:var(--ink2);margin:0 0 6px}
+.tbl{width:100%;border-collapse:collapse;font-size:13.5px;margin-top:6px}
+.tbl th{text-align:right;font-weight:500;color:var(--mute);padding:0 10px 8px 0;font-size:12px;white-space:nowrap}
+.tbl th:first-child,.tbl td:first-child{text-align:left}
+.tbl td{padding:8px 10px 8px 0;border-top:1px solid var(--rule2);text-align:right;white-space:nowrap}
+.tbl td.ok{color:var(--ok);font-weight:600}.tbl td.badc{color:var(--bad);font-weight:600}
+.tbl tr.hl td{background:var(--crr-wash)}
+.scroll{overflow-x:auto}
+.note{font-size:13px;color:var(--ink2);margin:10px 0 0;max-width:80ch}
+h3.sub{font:600 17px/1.3 var(--display);margin:34px 0 4px}
+@media(max-width:1000px){.gcards{grid-template-columns:repeat(3,minmax(0,1fr))}.grid2{grid-template-columns:1fr}}
+@media(max-width:640px){.gcards{grid-template-columns:repeat(2,minmax(0,1fr))}.gcard b{font-size:22px}}
+
 /* Sources */
 .src{width:100%;border-collapse:collapse;font-size:13.5px}
 .src th{text-align:left;font-weight:500;color:var(--mute);padding:0 12px 8px 0;font-size:12.5px}
@@ -172,26 +194,31 @@ const checks=[
   [v.inside_theoretical_bounds,'Within no-arbitrage bounds','The lattice price sits between the theoretical lower and upper limits.'],
   [v.put_call_parity_pass,'Put–call parity holds',`Residual ${Math.abs(v.parity_residual)<5e-5?'≈ 0':Number(v.parity_residual).toFixed(4)} (tolerance 0.05).`],
   [v.valid_risk_neutral_probability,'Valid risk-neutral probability',`p* = ${Number(L.p_star).toFixed(4)}, strictly between 0 and 1.`],
-  [v.convergence_pass,'Lattice has converged',`Going from ${D.convergence?D.convergence.at(-2).steps:'N'} to ${D.convergence?D.convergence.at(-1).steps:'2N'} steps moves the price by $${Math.abs(v.convergence_gap).toFixed(4)}.`]
+  [v.convergence_pass||v.convergence_pass_relative,'Lattice has converged',`Going from ${D.convergence?D.convergence.at(-2).steps:'N'} to ${D.convergence?D.convergence.at(-1).steps:'2N'} steps moves the price by $${Math.abs(v.convergence_gap).toFixed(4)}${v.convergence_rel_gap!=null?` (${(v.convergence_rel_gap*100).toFixed(3)}% of price)`:''}.${!v.convergence_pass&&v.convergence_pass_relative?' This exceeds the original $0.05 absolute tolerance, which was set for an ~$8 option; it passes the 0.05% relative tolerance added in v2.':''}`,!v.convergence_pass&&v.convergence_pass_relative]
 ];
+const EE=D.early_exercise;
+if(EE)checks.push([EE.american_ge_european,'Early exercise checked',`American ${money(EE.american)} vs European ${money(EE.european)}: premium ${money(EE.premium)}.`]);
 const nPass=checks.filter(c=>c[0]).length;
+const GR=D.greeks,placeholder=src.some(r=>/placeholder/i.test(r.source));
 
 contract.innerHTML=`<strong>${m.company} (${m.ticker})</strong><dl>
  <div><dt>Contract</dt><dd>${style}</dd></div><div><dt>Strike</dt><dd>${money(m.strike)}</dd></div>
- <div><dt>Maturity</dt><dd>${Number(m.maturity_years).toFixed(2)} yr</dd></div><div><dt>Spot</dt><dd>${money(m.spot)}</dd></div>
+ <div><dt>Expires</dt><dd>${m.expiration_date?m.expiration_date+' · ':''}${Number(m.maturity_years).toFixed(2)} yr</dd></div>${m.contract_multiplier?`<div><dt>Multiplier</dt><dd>${m.contract_multiplier}</dd></div>`:''}<div><dt>Spot</dt><dd>${money(m.spot)}</dd></div>
  <div><dt>Valued</dt><dd>${m.valuation_date}</dd></div></dl>${synthetic?'<span class="flag">Synthetic demonstration data</span>':''}`;
 
 const gap=crr-belief;
 app.innerHTML=`
 <header class="hero">
  <h1>Analyst beliefs value this call at <span class="b">${money(belief)}</span>. The market pays <span class="m">${money(mid)}</span>.</h1>
- <p class="lede">A ${m.lattice_steps}-step CRR lattice prices it at ${money(crr)}, ${inside?'inside':'outside'} the ${money(m.market_bid)}–${money(m.market_ask)} quote. The ${money(Math.abs(gap))} gap between the scenario value and the lattice comes from how each method treats the stock’s future, which is what the six steps below take apart.</p>
+ <p class="lede">A ${m.lattice_steps}-step CRR lattice prices it at ${money(crr)}, ${inside?'inside':'outside'} the ${money(m.market_bid)}–${money(m.market_ask)} quote. The ${money(Math.abs(gap))} gap between the scenario value and the lattice comes from how each method treats the stock’s future, which is what the steps below take apart.${GR?` Steps 7–9 then measure how that value moves when the stock, volatility, time and rates change.`:''}</p>
+ ${placeholder?'<p class="lede" style="color:var(--bad);font-weight:600">Option quote inputs are placeholders until the selected contract is entered.</p>':''}
  <div class="pl" id="priceline" role="img" aria-label="Option values on one axis: analyst scenarios ${money(belief)}, CRR ${money(crr)}, market midpoint ${money(mid)} with bid ${money(m.market_bid)} and ask ${money(m.market_ask)}."></div>
 </header>
 <div class="wrap">
  <nav class="toc" aria-label="Steps"><ol>
   <li><a href="#s1">The stock’s value</a></li><li><a href="#s2">What analysts expect</a></li><li><a href="#s3">What the call pays</a></li>
   <li><a href="#s4">Building the scenario value</a></li><li><a href="#s5">The risk-neutral price</a></li><li><a href="#s6">Why the values differ</a></li>
+  ${GR?`<li><a href="#s7">The Greeks</a></li><li><a href="#s8">How the Greeks shift</a></li><li><a href="#s9">Testing the Greeks</a></li>`:''}
  </ol></nav>
  <div class="sheet">
 
@@ -225,9 +252,9 @@ app.innerHTML=`
  </section>
 
  <section class="step" id="s5"><div class="step-h"><span class="num">5</span><h2>The risk-neutral price</h2>
-  <p>With ${pct(m.volatility)} ${m.volatility_type} volatility, a ${pct(m.dividend_yield,2)} dividend yield and ${m.lattice_steps} steps, the CRR lattice gives ${money(crr)}. ${nPass===4?'All four model checks pass.':`${nPass} of 4 model checks pass.`}</p></div>
+  <p>With ${pct(m.volatility)} ${m.volatility_type} volatility, a ${pct(m.dividend_yield,2)} dividend yield and ${m.lattice_steps} steps, the CRR lattice gives ${money(crr)}. ${nPass===checks.length?`All ${checks.length} model checks pass.`:`${nPass} of ${checks.length} model checks pass.`}</p></div>
   <div class="two"><div><div id="convergence" class="plot short"></div><p class="aside" style="margin:6px 0 0">Price by lattice size. The shaded band is the market bid–ask.</p></div>
-  <ul class="checks">${checks.map(([ok,t,d])=>`<li class="${ok?'':'bad'}"><span class="ic" aria-hidden="true">${ok?'✓':'✕'}</span><div><b>${t}</b><span>${d}</span></div></li>`).join('')}
+  <ul class="checks">${checks.map(([ok,t,d,w])=>`<li class="${!ok?'bad':w?'warn':''}"><span class="ic" aria-hidden="true">${!ok?'✕':w?'!':'✓'}</span><div><b>${t}</b><span>${d}</span></div></li>`).join('')}
    ${MA?`<li class="${MA.aligned?'':'warn'}"><span class="ic" aria-hidden="true">${MA.aligned?'✓':'!'}</span><div><b>${MA.aligned?'Horizons aligned':'Horizon mismatch'}</b><span>${MA.message.replace(/^WARNING:\s*/,'')}</span></div></li>`:''}
   </ul></div>
  </section>
@@ -235,13 +262,77 @@ app.innerHTML=`
  <section class="step" id="s6"><div class="step-h"><span class="num">6</span><h2>Why the values differ</h2>
   <p>${I.headline||'The scenario value and the lattice answer different questions.'}</p></div>
   ${(I.points||[]).length?`<ol class="findings">${I.points.map(p=>`<li>${p}</li>`).join('')}</ol>`:''}
+  ${D.vol_choice?`<h3 class="sub">Which volatility?</h3><div class="two"><div class="scroll"><table class="tbl"><thead><tr><th>Volatility source</th><th>σ</th><th>CRR value</th><th>vs market mid</th></tr></thead><tbody>
+   ${D.vol_choice.rows.map(r=>`<tr class="${/selected/i.test(r.label)?'hl':''}"><td>${r.label}</td><td>${pct(r.vol,2)}</td><td>${money(r.crr)}</td><td>${(r.crr-mid>=0?'+':'−')+money(Math.abs(r.crr-mid))}</td></tr>`).join('')}
+   </tbody></table></div><div class="aside"><p style="margin:0">Yahoo quotes a ${pct(m.yahoo_call_iv,2)} IV for the call and ${pct(m.yahoo_put_iv,2)} for the put at the same strike and expiry. Market put-call parity holds to ${money(Math.abs(D.vol_choice.market_parity_residual))} with this model’s rate and dividend inputs, so the gap comes from Yahoo’s own carry assumptions, not the market. The model uses the average of the two quoted IVs; the call’s own midpoint implies ${pct(D.vol_choice.mid_implied_vol,2)}.</p></div></div>`:''}
+  ${(D.quote_flags||[]).length?`<ul class="checks" style="margin-top:18px">${D.quote_flags.map(q=>`<li class="warn"><span class="ic" aria-hidden="true">!</span><div><b>Quote quality</b><span>${q}</span></div></li>`).join('')}</ul>`:''}
   ${D.conclusion?`<div class="verdict"><h3>Conclusion</h3><p>${D.conclusion}</p></div>`
-   :`<div class="verdict empty"><h3>Conclusion not written yet</h3><p>Add 2–4 sentences to <code>memo_conclusion</code> in notebook section 8, then re-run. Cover the model, the evidence, the main limitation, and what would change your view.</p></div>`}
+   :`<div class="verdict empty"><h3>Conclusion not written yet</h3><p>Add 2–4 sentences to <code>memo_conclusion</code> in notebook section 14, then re-run. Cover the model, the evidence, the main limitation, and what would change your view.</p></div>`}
  </section>
 
+
+ ${GR?(()=>{const P=GR.per_share,C=GR.per_contract,U=GR.units,V=D.greek_validation,AS=D.approx_stock,AM=D.approx_multi,H=D.delta_hedge,RR=D.risk_rank;
+  const f=(x,d=4)=>Number(x).toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d});
+  const sd=x=>(x<0?'−$':'$')+Math.abs(x).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+  const names=['delta','gamma','vega','theta','rho'];const dig={delta:4,gamma:6,vega:4,theta:4,rho:4};
+  const short={delta:'per $1 stock',gamma:'Δ per $1 stock',vega:'per 1 vol pt',theta:'per day',rho:'per 1 pct pt'};
+  const vs=x=>x>=0?'+':'';
+  const big=AS.find(a=>Math.abs(a.stock_move-0.10)<1e-9)||AS.at(-2), small=AM[0], stress=AM[1];
+  return `
+ <section class="step" id="s7"><div class="step-h"><span class="num">7</span><h2>The Greeks</h2>
+  <p>Local sensitivities at today’s inputs (${money(m.spot)} spot, ${pct(m.volatility)} implied vol, ${Number(m.maturity_years).toFixed(2)} years). Per share, with the per-contract figure (×${GR.multiplier}) underneath. The highlighted card has the largest dollar effect for a typical one-day change.</p></div>
+  <div class="gcards">${names.map(g=>`<div class="gcard ${cap(g)===D.most_important?'top':''}"><h3>${cap(g)}</h3><b>${g==='delta'||g==='gamma'?f(P[g],dig[g]):sd(P[g])}</b>
+   <div class="pc">${g==='delta'?f(C[g],1)+' share-equivalents':g==='gamma'?f(C[g],4)+' Δ per contract':sd(C[g])+' per contract'}</div>
+   <div class="u">${U[g]}</div>${cap(g)===D.most_important?'<span class="tag">Largest daily driver</span>':''}</div>`).join('')}</div>
+  <div class="two" style="margin-top:22px"><div>
+   <h3 class="sub" style="margin-top:6px">What moves this contract on a typical day</h3>
+   <table class="tbl"><thead><tr><th>Greek</th><th>Typical change</th><th>Per share</th><th>Per contract</th></tr></thead><tbody>
+   ${RR.map(r=>`<tr class="${r.greek===D.most_important?'hl':''}"><td>${r.greek}</td><td>${r.typical_change}</td><td>${sd(r.per_share)}</td><td><b>${sd(r.per_contract)}</b></td></tr>`).join('')}
+   </tbody></table>
+   <p class="note">A one-standard-deviation daily stock move is ${money(H.daily_sd_move)} (S·σ/√252). These typical changes are disclosed assumptions, used only to put the Greeks on one dollar scale.</p></div>
+  <div class="aside"><h3>Illustrative delta hedge (one long contract)</h3>
+   <table class="states"><tbody>
+    <tr><td>Short today</td><td class="r"><b>${f(H.shares_to_short_now,1)} sh</b></td></tr>
+    <tr><td>After stock +5%</td><td class="r">${f(H.shares_after_up5,1)} sh (short ${f(H.rebalance_up5,1)} more)</td></tr>
+    <tr><td>After stock −5%</td><td class="r">${f(H.shares_after_down5,1)} sh (buy back ${f(-H.rebalance_down5,1)})</td></tr>
+   </tbody></table>
+   <p style="margin:12px 0 0">Gamma makes delta move with the stock, so a hedge set today goes stale and has to be rebalanced. Method: ${GR.method}.</p></div></div>
+ </section>
+
+ <section class="step" id="s8"><div class="step-h"><span class="num">8</span><h2>How the Greeks shift</h2>
+  <p>Each curve reprices the Greek across stock prices with everything else held fixed. Blue is today’s ${Number(m.maturity_years).toFixed(2)}-year maturity; grey is the same contract with three months left. The solid line marks spot and the dotted line the strike. Hover for values.</p></div>
+  <div class="grid2">
+   <div><h3>Delta across stock prices</h3><p class="cap">Share-equivalent exposure per share. Rises toward ${f(Math.exp(-m.dividend_yield*m.maturity_years),2)} deep in the money.</p><div id="g_delta" class="plot"></div></div>
+   <div><h3>Gamma across stock prices</h3><p class="cap">Where delta changes fastest. The peak sharpens around the strike as expiry nears.</p><div id="g_gamma" class="plot"></div></div>
+   <div><h3>Vega across stock prices</h3><p class="cap">$ per 1 vol point. Largest near the money, where the outcome is most uncertain.</p><div id="g_vega" class="plot"></div></div>
+   <div><h3>Theta across time to expiry</h3><p class="cap">$ per day at three stock prices. Decay accelerates in the final months, fastest at the money.</p><div id="g_theta" class="plot"></div></div>
+  </div>
+ </section>
+
+ <section class="step" id="s9"><div class="step-h"><span class="num">9</span><h2>Testing the Greeks</h2>
+  <p>Each Greek is checked two ways: by bumping the input and fully repricing (finite differences), and against Greeks read from the American CRR lattice. Then the Greeks are used to predict price changes and compared with full repricing.</p></div>
+  <h3 class="sub" style="margin-top:0">Validation</h3>
+  <div class="scroll"><table class="tbl"><thead><tr><th>Greek</th><th>Closed form</th><th>Finite difference</th><th>Bump</th><th>Difference</th><th>CRR lattice (American)</th><th></th></tr></thead><tbody>
+  ${V.map(r=>`<tr><td>${r.greek}</td><td>${f(r.closed_form,6)}</td><td>${f(r.finite_difference,6)}</td><td>${r.bump}</td><td>${Number(r.difference).toExponential(1)}</td><td>${f(r.crr_lattice,6)}</td><td class="${r.pass?'ok':'badc'}">${r.pass?'✓ pass':'✕ check'}</td></tr>`).join('')}
+  </tbody></table></div>
+  <p class="note">Units as in step 7. Finite differences agree to the bump’s truncation error. The CRR column is a different model (500-step American lattice), so small gaps are expected and reported rather than tuned away.</p>
+
+  <h3 class="sub">Delta vs delta-gamma vs full repricing</h3>
+  <div class="two"><div id="g_approx" class="plot"></div>
+  <div class="aside"><h3>Error grows with the size of the move</h3>
+   <table class="states"><thead><tr><th>Move</th><th class="r">Full</th><th class="r">Δ only</th><th class="r">Δ+Γ</th></tr></thead><tbody>
+   ${AS.map(a=>`<tr><td>${vs(a.stock_move)}${pct(a.stock_move,0)}</td><td class="r">${sd(a.full_reprice)}</td><td class="r">${sd(a.error_delta_only)}</td><td class="r">${sd(a.error_delta_gamma)}</td></tr>`).join('')}
+   </tbody></table><p style="margin:10px 0 0">Per share. The last two columns are errors (estimate − full). For a +10% move, delta alone misses by ${sd(big.error_delta_only)}; adding gamma cuts that to ${sd(big.error_delta_gamma)}.</p></div></div>
+
+  <h3 class="sub">Several inputs at once</h3>
+  <div class="scroll"><table class="tbl"><thead><tr><th>Scenario</th><th>Δ term</th><th>Γ term</th><th>Vega term</th><th>Theta term</th><th>Rho term</th><th>Greek estimate</th><th>Full reprice</th><th>Error</th></tr></thead><tbody>
+  ${AM.map(a=>`<tr><td>${a.scenario}<br><small style="color:var(--mute)">${vs(a.dS_pct)}${pct(a.dS_pct,0)} stock, ${vs(a.dvol_pts)}${a.dvol_pts} vol pt, ${a.days} day${a.days>1?'s':''}, ${vs(a.dr_pts)}${Math.round(a.dr_pts*100)} bp</small></td><td>${sd(a.delta_term)}</td><td>${sd(a.gamma_term)}</td><td>${sd(a.vega_term)}</td><td>${sd(a.theta_term)}</td><td>${sd(a.rho_term)}</td><td><b>${sd(a.greek_estimate)}</b></td><td><b>${sd(a.full_reprice)}</b></td><td>${sd(a.error)}</td></tr>`).join('')}
+  </tbody></table></div>
+  <p class="note">Small combined move: the Greek sum misses by ${sd(small.error)} per share (${pct(Math.abs(small.error_pct_of_move),2)} of the move). Stress move: ${sd(stress.error)} (${pct(Math.abs(stress.error_pct_of_move),2)}). The stress error is small only because errors from different terms partly offset: the Greeks themselves change as inputs move (delta falls as the stock drops, vega and theta shift with time), and the sum ignores those cross-effects. A small total error is not proof that each term is right. The stock-only −10% row above, where delta alone misses by ${sd((AS.find(a=>Math.abs(a.stock_move+0.10)<1e-9)||AS[1]).error_delta_only)}, shows the individual error.</p>
+ </section>`})():''}
  ${src.length?`<section class="step" id="sources"><div class="step-h"><span class="num" aria-hidden="true">&nbsp;</span><h2>Inputs and sources</h2><p>Every number above is generated by the notebook from these inputs.</p></div>
   <table class="src"><thead><tr><th>Input</th><th>Value</th><th>Date</th><th>Source</th><th>Method</th></tr></thead><tbody>
-  ${src.map(r=>`<tr><td>${r.input_name}</td><td>${Number(r.value)<1?pct(r.value,2):money(r.value)}</td><td>${r.observation_date}</td><td>${r.source}</td><td>${r.method_or_note}</td></tr>`).join('')}
+  ${src.map(r=>`<tr><td>${r.input_name}</td><td>${isNaN(Number(r.value))||/multiplier|years|expiration/i.test(r.input_name)?r.value:Number(r.value)<1?pct(r.value,2):money(r.value)}</td><td>${r.observation_date}</td><td>${r.source}</td><td>${r.method_or_note}</td></tr>`).join('')}
   </tbody></table></section>`:''}
  </div>
 </div>`;
@@ -310,6 +401,36 @@ if(D.convergence)Plotly.newPlot('convergence',[{type:'scatter',mode:'lines+marke
   shapes:[{type:'rect',xref:'paper',x0:0,x1:1,y0:m.market_bid,y1:m.market_ask,fillcolor:'rgba(14,27,44,.07)',line:{width:0},layer:'below'},
           {type:'line',xref:'paper',x0:0,x1:1,y0:mid,y1:mid,line:{color:'#0E1B2C',width:1,dash:'dot'},layer:'below'}]},config);
 
+
+/* 7-9 Greeks charts */
+if(D.profiles){const P=D.profiles,TT=D.theta_time,K=m.strike,S0=m.spot;
+ const marks=(extra=[])=>({shapes:[{type:'line',x0:S0,x1:S0,yref:'paper',y0:0,y1:1,line:{color:'#0E1B2C',width:1.5}},{type:'line',x0:K,x1:K,yref:'paper',y0:0,y1:1,line:{color:'#D9861C',width:1.5,dash:'dot'}},...extra],
+  annotations:[{x:S0,y:1,yref:'paper',text:`Spot ${money(S0)}`,showarrow:false,yanchor:'bottom',xanchor:S0<K?'right':'left',font:{size:11,color:'#0E1B2C'}},{x:K,y:1,yref:'paper',text:`Strike ${money(K)}`,showarrow:false,yanchor:'bottom',xanchor:S0<K?'left':'right',font:{size:11,color:'#9A5A0B'}}]});
+ const lay=(yt,fmt,pre='')=>({...layoutBase,showlegend:true,legend:{orientation:'h',y:-0.22,x:0,font:{size:12}},margin:{l:10,r:10,t:26,b:70},
+  xaxis:{...axis,tickprefix:'$',title:{text:'Stock price',font:{size:12}},...(narrow()?{nticks:5}:{})},yaxis:{...axis,tickformat:pre?'$'+fmt:fmt,title:{text:yt,font:{size:12}}},...marks()});
+ const tr=(key,name,hv,col,dash)=>({type:'scatter',mode:'lines',x:P.S,y:P[key],name,line:{color:col,width:dash?2:3,dash:dash||'solid'},hovertemplate:`Stock %{x:$,.0f}<br>${hv}<extra>${name}</extra>`});
+ const nowN=`${Number(P.T_now).toFixed(2)} yr (today)`,shortN=`${Number(P.T_short).toFixed(2)} yr left`;
+ Plotly.newPlot('g_delta',[tr('delta_now',nowN,'Delta %{y:.3f}','#2148C0'),tr('delta_short',shortN,'Delta %{y:.3f}','#8E9BAB','dash'),
+   {type:'scatter',mode:'markers',x:[S0],y:[D.greeks.per_share.delta],name:'Current',marker:{size:11,color:'#2148C0',line:{color:'#fff',width:2}},hovertemplate:'Current delta %{y:.4f}<extra></extra>'}],lay('Delta (per share)','.2f'),config);
+ Plotly.newPlot('g_gamma',[tr('gamma_now',nowN,'Gamma %{y:.5f}','#2148C0'),tr('gamma_short',shortN,'Gamma %{y:.5f}','#8E9BAB','dash'),
+   {type:'scatter',mode:'markers',x:[S0],y:[D.greeks.per_share.gamma],name:'Current',marker:{size:11,color:'#2148C0',line:{color:'#fff',width:2}},hovertemplate:'Current gamma %{y:.6f}<extra></extra>'}],lay('Gamma (Δ per $1)','.4f'),config);
+ Plotly.newPlot('g_vega',[tr('vega_now',nowN,'Vega %{y:$,.2f} per vol pt','#2148C0'),tr('vega_short',shortN,'Vega %{y:$,.2f} per vol pt','#8E9BAB','dash'),
+   {type:'scatter',mode:'markers',x:[S0],y:[D.greeks.per_share.vega],name:'Current',marker:{size:11,color:'#2148C0',line:{color:'#fff',width:2}},hovertemplate:'Current vega %{y:$,.3f}<extra></extra>'}],lay('Vega ($ per 1 vol pt)','.2f','$'),config);
+ const tcol={itm:'#1C7A55',atm:'#2148C0',otm:'#B4322E'},tlab={itm:'In the money',atm:'At spot',otm:'Out of the money'};
+ Plotly.newPlot('g_theta',[...['itm','atm','otm'].map(k=>({type:'scatter',mode:'lines',x:TT.days,y:TT[k],name:`${tlab[k]} (S ${money(TT[k+'_S']).replace('.00','')})`,
+   line:{color:tcol[k],width:k==='atm'?3:2},hovertemplate:`%{x} days left<br>Theta %{y:$,.3f}/day<extra>${tlab[k]}</extra>`})),
+   {type:'scatter',mode:'markers',x:[m.days_to_expiry],y:[D.greeks.per_share.theta],name:'Current',marker:{size:11,color:'#2148C0',line:{color:'#fff',width:2}},hovertemplate:'Today: %{y:$,.4f}/day<extra></extra>'}],
+  {...layoutBase,showlegend:true,legend:{orientation:'h',y:-0.22,x:0,font:{size:12}},margin:{l:10,r:10,t:26,b:70},
+   xaxis:{...axis,autorange:'reversed',title:{text:'Calendar days to expiry (time runs left → right)',font:{size:12}}},yaxis:{...axis,tickformat:'$,.2f',title:{text:'Theta ($ per day)',font:{size:12}}}},config);
+ const AS=D.approx_stock,mv=AS.map(a=>m.spot*(1+a.stock_move));
+ Plotly.newPlot('g_approx',[
+  {type:'scatter',mode:'lines+markers',x:mv,y:AS.map(a=>a.full_reprice),name:'Full repricing',line:{color:'#0E1B2C',width:3},marker:{size:8},hovertemplate:'Stock %{x:$,.0f}<br>Full %{y:$,.2f}<extra></extra>'},
+  {type:'scatter',mode:'lines+markers',x:mv,y:AS.map(a=>a.delta_only),name:'Delta only',line:{color:'#B4322E',width:2,dash:'dash'},marker:{size:7},hovertemplate:'Stock %{x:$,.0f}<br>Delta only %{y:$,.2f}<extra></extra>'},
+  {type:'scatter',mode:'lines+markers',x:mv,y:AS.map(a=>a.delta_gamma),name:'Delta + gamma',line:{color:'#2148C0',width:2,dash:'dot'},marker:{size:7},hovertemplate:'Stock %{x:$,.0f}<br>Delta-gamma %{y:$,.2f}<extra></extra>'}],
+  {...layoutBase,showlegend:true,legend:{orientation:'h',y:-0.22,x:0,font:{size:12}},margin:{l:10,r:10,t:26,b:70},
+   xaxis:{...axis,tickprefix:'$',title:{text:'Stock price after the move',font:{size:12}}},yaxis:{...axis,tickformat:'$,.0f',title:{text:'Change in option value (per share)',font:{size:12}}},...marks()},config);
+}
+
 /* Section highlight in the side list */
 const links=[...document.querySelectorAll('nav.toc a')];
 const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){links.forEach(a=>a.classList.toggle('on',a.getAttribute('href')==='#'+e.target.id))}}),{rootMargin:'-30% 0px -60% 0px'});
@@ -317,7 +438,7 @@ document.querySelectorAll('section.step[id^="s"]').forEach(x=>io.observe(x));
 
 function drawPriceLine(){
   const el=document.getElementById('priceline');if(!el)return;
-  const hi=Math.max(m.market_ask,crr,belief,mid)*1.15,step=hi>40?10:hi>15?5:hi>6?2:1,max=Math.ceil(hi/step)*step;
+  const hi=Math.max(m.market_ask,crr,belief,mid)*1.15,step=hi>400?50:hi>150?25:hi>40?10:hi>15?5:hi>6?2:1,max=Math.ceil(hi/step)*step;
   const X=v=>v/max*100,clamp=(p,w)=>Math.min(Math.max(p,w),100-w);
   const w=narrow()?14:7;
   let ticks='';for(let t=0;t<=max+1e-9;t+=step)ticks+=`<span class="pl-tick" style="left:${X(t)}%">${money(t).replace('.00','')}</span>`;
