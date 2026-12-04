@@ -1,2 +1,2 @@
-company,ticker,valuation_date,spot,strike,maturity_years,risk_free_rate,dividend_yield,volatility,volatility_type,option_type,exercise_style,lattice_steps,market_bid,market_ask,dcf_value,comps_value
-Asteron Systems,ASTR,2026-10-16,96,105,1.0,0.045,0.012,0.28,implied,call,european,200,8.10,8.60,106,101
+company,ticker,valuation_date,spot,strike,expiration_date,maturity_years,risk_free_rate,dividend_yield,volatility,volatility_type,option_type,exercise_style,contract_multiplier,lattice_steps,market_bid,market_ask,option_volume,open_interest,dcf_value,comps_value,dcf_valuation_date,yahoo_call_iv,yahoo_put_iv,put_bid,put_ask
+Eli Lilly and Company,LLY,2026-12-03,1390.95,1400,2027-12-17,1.038356,0.0471,0.00498,0.3792,implied,call,american,100,500,226.0,239.45,4,66,1002.59,551,2026-10-02,0.4328,0.3257,176.5,188.65

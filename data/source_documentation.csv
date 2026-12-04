@@ -1,9 +1,15 @@
 input_name,value,observation_date,source,method_or_note
-Spot price,96,2026-10-16,Synthetic,Closing price
-Risk-free rate,0.045,2026-10-16,Synthetic,Matched maturity
-Dividend yield,0.012,2026-10-16,Synthetic,Continuous yield
-Volatility,0.28,2026-10-16,Synthetic,Implied volatility
-Option bid,8.10,2026-10-16,Synthetic,Selected contract
-Option ask,8.60,2026-10-16,Synthetic,Selected contract
-DCF value,106,2026-10-16,Student model,Per diluted share
-Comparable value,101,2026-10-16,Student model,Per diluted share
+Spot price,1390.95,2026-12-03,Yahoo Finance LLY quote (NYSE close 4:03 PM EST),"Regular-session closing price; after-hours $1,390.64 ignored"
+Option strike,1400,2026-12-03,"Yahoo Finance LLY options chain, Dec 17 2027 expiry (15-min delayed, retrieved 2026-12-03 after close)","LLY271217C01400000: American call, nearest listed strike to the $1,390.95 spot"
+Option expiration,2027-12-17,2026-12-03,"Yahoo Finance LLY options chain, Dec 17 2027 expiry (15-min delayed, retrieved 2026-12-03 after close)",Expiry closest to the 12-month analyst-target horizon (379 days)
+Time to expiration (years),1.038356,2026-12-03,Calculated,Calendar days from valuation date to expiration / 365
+Option bid,226.00,2026-12-03,"Yahoo Finance LLY options chain, Dec 17 2027 expiry (15-min delayed, retrieved 2026-12-03 after close)","Last trade 12/3/2026 11:39 AM; volume 4, open interest 66 (thin: midpoint is a reference, not an executable price)"
+Option ask,239.45,2026-12-03,"Yahoo Finance LLY options chain, Dec 17 2027 expiry (15-min delayed, retrieved 2026-12-03 after close)",Same quote; spread $13.45 = 5.8% of midpoint
+Implied volatility,0.3792,2026-12-03,"Yahoo Finance LLY options chain, Dec 17 2027 expiry (15-min delayed, retrieved 2026-12-03 after close); computed","Average of Yahoo call IV (43.28%) and put IV (32.57%) at the $1,400 strike. The two disagree because Yahoo uses a different rate/dividend assumption; averaging cancels most of that. Cross-check: IV implied by the call midpoint under these inputs = 37.6%"
+Contract multiplier,100,2026-12-03,Standard US equity option contract,100 shares per contract
+Risk-free rate,0.0471,2026-12-03,"U.S. Treasury daily par yield curve, 1-year (home.treasury.gov)","1-yr par yield, decimal; matched to ~1-yr option maturity; used as continuous rate (no conversion)"
+Dividend yield,0.00498,2026-12-03,"Lilly investor relations: $1.73 quarterly dividend declared Oct 26, 2026 (Q4 2026)","$1.73 x 4 = $6.92 annual / $1,390.95 spot; treated as continuous yield"
+DCF value per diluted share,1002.59,2026-10-02,"Student model: FIN450_LLY_ROIC_Value_Creation workbook, DCF tab (base case)","7.8% WACC, 4.0% terminal growth, 892mm diluted shares (CFRA Oct 3, 2026). Valued at Oct 2, 2026; not rolled forward"
+Comparable-company value per share,551,2026-10-02,"Student model: FIN450 workbook, Price Reconciliation tab (prior case-study comps)","Peer EV/Revenue, EV/EBIT, EV/EBITDA (NVO, MRK, ABBV, AZN, NVS, BMY). Trailing multiples; stylized and dated"
+Analyst targets (10),1284-1650,2026-09-11 to 2026-11-18,Yahoo Finance LLY Analysis - Top Analysts,Individual firm targets; 12-month horizon assumed (standard sell-side convention)
+Put bid / ask (parity check),176.50 / 188.65,2026-12-03,"Yahoo Finance LLY options chain, Dec 17 2027 expiry (15-min delayed, retrieved 2026-12-03 after close)",LLY271217P01400000; used only to check market put-call parity against the rate and dividend inputs

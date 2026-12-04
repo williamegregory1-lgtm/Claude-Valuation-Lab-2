@@ -8,16 +8,19 @@ The file must contain exactly one firm row.
 
 - `spot`: current stock price in dollars per share.
 - `strike`: selected option strike in dollars per share.
-- `maturity_years`: calendar days to expiration divided by 365.
+- `expiration_date`: option expiration (YYYY-MM-DD).
+- `maturity_years`: calendar days from `valuation_date` to `expiration_date` divided by 365. The notebook checks this.
 - `risk_free_rate`: decimal form. Enter 4.5% as `0.045`, not `4.5`.
 - `dividend_yield`: annual decimal form. Enter 1.2% as `0.012`.
 - `volatility`: annualized decimal form. Enter 28% as `0.28`.
 - `volatility_type`: enter `implied` or `historical`. Implied is preferred for the primary lattice when available.
 - `option_type`: exactly `call` or `put`.
 - `exercise_style`: exactly `european` or `american`.
-- `lattice_steps`: use at least `100`; the template uses `200`.
+- `contract_multiplier`: shares per contract (`100` for US equity options).
+- `lattice_steps`: use at least `100`; this model uses `500`.
 - `market_bid` and `market_ask`: same contract, date, strike, and expiration.
-- `dcf_value` and `comps_value`: equity value per diluted share.
+- `dcf_value` and `comps_value`: equity value per diluted share. `dcf_valuation_date` records when the DCF was valued.
+- `option_volume`, `open_interest`: from the same quote, used to judge liquidity.
 
 ## `analyst_targets.csv`
 

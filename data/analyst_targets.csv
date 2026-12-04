@@ -1,16 +1,11 @@
 analyst,target,publication_date,horizon_months,source_name
-Analyst A,82,2026-09-01,12,Synthetic demonstration
-Analyst B,88,2026-09-02,12,Synthetic demonstration
-Analyst C,91,2026-09-03,12,Synthetic demonstration
-Analyst D,94,2026-09-04,12,Synthetic demonstration
-Analyst E,96,2026-09-05,12,Synthetic demonstration
-Analyst F,98,2026-09-06,12,Synthetic demonstration
-Analyst G,100,2026-09-07,12,Synthetic demonstration
-Analyst H,101,2026-09-08,12,Synthetic demonstration
-Analyst I,103,2026-09-09,12,Synthetic demonstration
-Analyst J,105,2026-09-10,12,Synthetic demonstration
-Analyst K,108,2026-09-11,12,Synthetic demonstration
-Analyst L,110,2026-09-12,12,Synthetic demonstration
-Analyst M,114,2026-09-13,12,Synthetic demonstration
-Analyst N,118,2026-09-14,12,Synthetic demonstration
-Analyst O,126,2026-09-15,12,Synthetic demonstration
+Guggenheim (Buy),1284,2026-09-19,12,Yahoo Finance LLY Analysis - Top Analysts (retrieved 2026-12-03)
+HSBC (Reduce),940,2026-09-11,12,Yahoo Finance LLY Analysis - Top Analysts (retrieved 2026-12-03)
+Cantor Fitzgerald (Overweight),1600,2026-11-03,12,Yahoo Finance LLY Analysis - Top Analysts (retrieved 2026-12-03)
+RBC Capital (Outperform),1600,2026-11-18,12,Yahoo Finance LLY Analysis - Top Analysts (retrieved 2026-12-03)
+JP Morgan (Overweight),1650,2026-10-31,12,Yahoo Finance LLY Analysis - Top Analysts (retrieved 2026-12-03)
+Truist Securities (Buy),1612,2026-10-30,12,Yahoo Finance LLY Analysis - Top Analysts (retrieved 2026-12-03)
+Morgan Stanley (Overweight),1596,2026-10-30,12,Yahoo Finance LLY Analysis - Top Analysts (retrieved 2026-12-03)
+Wells Fargo (Overweight),1500,2026-10-30,12,Yahoo Finance LLY Analysis - Top Analysts (retrieved 2026-12-03)
+Barclays (Overweight),1550,2026-11-16,12,Yahoo Finance LLY Analysis - Top Analysts (retrieved 2026-12-03)
+Citigroup (Buy),1650,2026-10-31,12,Yahoo Finance LLY Analysis - Top Analysts (retrieved 2026-12-03)
